@@ -56,7 +56,6 @@ function LightningFitnessChallenge() {
 
 export const Route = createFileRoute('/lightning-fitness-challenge/')({
   loader: () => {
-    console.log(import.meta.env.PUBLIC_ENABLE_LFC);
     if (import.meta.env.PUBLIC_ENABLE_LFC === 'false') {
       throw Route.redirect({ to: '..' });
     }
