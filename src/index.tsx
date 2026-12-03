@@ -21,7 +21,7 @@ const cognitoAuthConfig = {
   client_id: import.meta.env.PUBLIC_COGNITO_CLIENT_ID,
   redirect_uri: import.meta.env.PUBLIC_COGNITO_REDIRECT_URI,
   response_type: 'code',
-  scope: 'email',
+  scope: 'openid profile email',
 };
 
 const root = ReactDOM.createRoot(
