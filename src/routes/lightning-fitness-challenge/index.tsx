@@ -41,7 +41,8 @@ function LightningFitnessChallenge() {
 
       <main>
         <p>
-          Success! Thanks for signing in, you'll need to authorize Strava now.
+          Success! Thanks for signing in, {auth.user?.profile?.name ?? ''},
+          you'll need to authorize Strava now.
         </p>
         Todo: Add Strava authorization and display the Lightning Fitness
         Challenge content here.
