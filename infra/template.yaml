@@ -1,20 +1,29 @@
 AWSTemplateFormatVersion: '2010-09-09'
-Transform: AWS::Serverless-2016-10-31
 Description: Cognito User Pool and App Client for Lightning Fitness Challenge
 
 Parameters:
   DomainName:
     Type: String
-    Description: 'The custom domain for Cognito (e.g., auth.lfc.com)'
+    Description: 'The custom domain name for the Cognito User Pool'
     Default: 'auth.kwagner.dev'
+  HostedZoneId:
+    Type: String
+    Description: 'The Route53 Hosted Zone ID for kwagner.dev'
+    Default: 'Z07106641ZG95ND1U1SB3'
 
 Resources:
   LFCUserPool:
     Type: AWS::Cognito::UserPool
     Properties:
-      UserPoolName: LFC-Runners
-      UsernameAttributes:
+      AdminCreateUserConfig:
+        AllowAdminCreateUserOnly: true
+      AutoVerifiedAttributes:
         - email
+      EmailConfiguration:
+        EmailSendingAccount: DEVELOPER
+        From: 'Kristopher Wagner <hello@kwagner.dev>'
+        SourceArn: arn:aws:ses:us-east-1:575108915575:identity/hello@kwagner.dev
+      MfaConfiguration: 'OFF'
       Policies:
         PasswordPolicy:
           MinimumLength: 16
@@ -24,14 +33,8 @@ Resources:
           RequireNumbers: true
           RequireSymbols: true
           TemporaryPasswordValidityDays: 7
-      MfaConfiguration: 'OPTIONAL'
-      EmailConfiguration:
-        EmailSendingAccount: DEVELOPER
-        From: 'Kristopher Wagner <hello@kwagner.dev>'
-        SourceArn: arn:aws:ses:us-east-1:575108915575:identity/hello@kwagner.dev
-      AdminCreateUserConfig:
-        AllowAdminCreateUserOnly: true
-      AutoVerifiedAttributes:
+      UserPoolName: LFC-Runners
+      UsernameAttributes:
         - email
 
   LFCUserPoolClient:
@@ -50,7 +53,6 @@ Resources:
       ClientName: Lightning Fitness Challenge
       DefaultRedirectURI: https://kwagner.dev/lightning-fitness-challenge
       ExplicitAuthFlows:
-        - ALLOW_USER_PASSWORD_AUTH
         - ALLOW_REFRESH_TOKEN_AUTH
       LogoutURLs:
         - http://localhost:3000
@@ -76,6 +78,30 @@ Resources:
       ClientId: !GetAtt LFCUserPoolClient.ClientId
       UseCognitoProvidedValues: true
       UserPoolId: !Ref LFCUserPool
+
+  LFCUserPoolDNS:
+    Type: AWS::Route53::RecordSet
+    DependsOn: LFCUserPoolDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      AliasTarget:
+        DNSName: d16jrkmv7y4nkd.cloudfront.net
+        EvaluateTargetHealth: false
+        HostedZoneId: Z2FDTNDATAQYW2
+
+  LFCUserPoolDNSIPv6:
+    Type: AWS::Route53::RecordSet
+    DependsOn: LFCUserPoolDomain
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: AAAA
+      AliasTarget:
+        DNSName: d16jrkmv7y4nkd.cloudfront.net
+        HostedZoneId: Z2FDTNDATAQYW2
+        EvaluateTargetHealth: false
 
   LFCUserLinksTable:
     Type: AWS::DynamoDB::Table
@@ -108,3 +134,6 @@ Outputs:
   UserLinksTableName:
     Description: 'The DynamoDB table for user links'
     Value: !Ref LFCUserLinksTable
+  UserPoolDNS:
+    Description: 'The Route53 record for the Cognito custom domain'
+    Value: !Ref LFCUserPoolDNS
