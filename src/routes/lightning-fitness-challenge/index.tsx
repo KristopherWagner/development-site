@@ -1,10 +1,21 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { useAuth } from 'react-oidc-context';
+import { useAuth, withAuthenticationRequired } from 'react-oidc-context';
 
 import Footer from '../../components/Footer';
 import HomeLink from '../../components/Footer/HomeLink';
 import Header from '../../components/Header';
 import Seo from '../../components/SEO';
+
+function LoginRedirect() {
+  return (
+    <>
+      <Header>Lightning Fitness Challenge</Header>
+      <main>
+        <p>Redirecting to the login page...</p>
+      </main>
+    </>
+  );
+}
 
 function LightningFitnessChallenge() {
   const auth = useAuth();
@@ -61,5 +72,7 @@ export const Route = createFileRoute('/lightning-fitness-challenge/')({
       throw Route.redirect({ to: '..' });
     }
   },
-  component: LightningFitnessChallenge,
+  component: withAuthenticationRequired(LightningFitnessChallenge, {
+    OnRedirecting: LoginRedirect,
+  }),
 });
