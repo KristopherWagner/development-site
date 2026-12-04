@@ -1,7 +1,8 @@
 import '@fontsource/montserrat';
 import '@fontsource/roboto';
 
-import { imageFolder } from '../../constants';
+import { hostedUrl, imageFolder } from '../../constants';
+import { Route } from '../../routes/wedding';
 
 import Seo from '../SEO';
 
@@ -24,7 +25,7 @@ export default function WeddingPage() {
         description="All of the details for our Disney Fairy Tale Wedding"
         imageUrl="https://kwagner.dev/static/starlight_lounge-cf67d74b7be4b4baf494389267fa8e60.webp"
         title="Swanson/Wagner Wedding"
-        url="https://kwagner.dev/wedding"
+        url={hostedUrl + Route.to}
       />
       <div className={styles.root}>
         <Navigation />

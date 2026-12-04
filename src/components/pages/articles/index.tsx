@@ -1,4 +1,6 @@
+import { hostedUrl } from '../../../constants';
 import { Route } from '../../../routes/articles';
+
 import Footer from '../../Footer';
 import HomeLink from '../../Footer/HomeLink';
 import Grid from '../../Grid';
@@ -16,7 +18,7 @@ export default function Articles() {
         description="A repository of my favorite articles"
         imageUrl=""
         title="Kristopher's favorite articles"
-        url={'https://kwagner.dev' + Route.to}
+        url={hostedUrl + Route.to}
       />
       <Header>Articles</Header>
       <main>
