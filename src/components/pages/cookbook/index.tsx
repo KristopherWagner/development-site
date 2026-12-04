@@ -1,3 +1,4 @@
+import { hostedUrl } from '../../../constants';
 import { Route } from '../../../routes/cookbook';
 
 import Footer from '../../Footer';
@@ -17,7 +18,7 @@ export default function Cookbook() {
         description="A repository of our favorite recipes"
         imageUrl=""
         title="Wagner Family Cookbook"
-        url={'https://kwagner.dev' + Route.to}
+        url={hostedUrl + Route.to}
       />
       <Header>Cookbook</Header>
       <main className={styles.root}>

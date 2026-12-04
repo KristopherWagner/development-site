@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 
-import { imageFolder } from '../../../constants';
+import { hostedUrl, imageFolder } from '../../../constants';
 
 import Footer from '../../Footer';
 import SocialLinks from '../../Footer/SocialLinks';
@@ -23,7 +23,7 @@ export default function IndexPage() {
         description="A page dedicated to my personal coding projects"
         imageUrl={imageFolder + 'profile_image.webp'}
         title="Kristopher Wagner's Development Site"
-        url="https://kwagner.dev"
+        url={hostedUrl}
       />
       <Header>Kristopher Wagner</Header>
       <main className={styles.body}>
