@@ -17,6 +17,9 @@ Resources:
     Properties:
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true
+        InviteMessageTemplate:
+          EmailSubject: 'Welcome to Lightning Fitness Challenge'
+          EmailMessage: "Congratulations, you've been selection to join the beta! Your username is {username} and temporary password is {####}"
       AutoVerifiedAttributes:
         - email
       EmailConfiguration:
