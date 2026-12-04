@@ -106,23 +106,52 @@ Resources:
         HostedZoneId: Z2FDTNDATAQYW2
         EvaluateTargetHealth: false
 
+  # Single-table design:
+  #   Link item:    PK = USER#<cognitoSub>     SK = PROVIDER#STRAVA   (tokens, scope, stravaUserId, version)
+  #   Reverse item: PK = STRAVA#<athleteId>    SK = LINK              (cognitoSub)
+  # TableName is intentionally omitted so CloudFormation generates it. That lets
+  # the table be replaced later (a key schema change forces replacement) without
+  # a name collision. Lambdas get the name from the UserLinksTableName output,
+  # for example TABLE_NAME: !Ref LFCUserLinksTable.
   LFCUserLinksTable:
     Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
       AttributeDefinitions:
-        - AttributeName: cognitoUsername
+        - AttributeName: PK
           AttributeType: S
-        - AttributeName: stravaUserId
-          AttributeType: N
+        - AttributeName: SK
+          AttributeType: S
       BillingMode: PAY_PER_REQUEST
+      DeletionProtectionEnabled: true
       KeySchema:
-        - AttributeName: cognitoUsername
+        - AttributeName: PK
           KeyType: HASH
-        - AttributeName: stravaUserId
+        - AttributeName: SK
           KeyType: RANGE
+      PointInTimeRecoverySpecification:
+        PointInTimeRecoveryEnabled: true
       SSESpecification:
         SSEEnabled: true
-      TableName: lfc-user-links
+
+  # Attach this to any Lambda execution role that reads or writes user links.
+  # No Query or Scan: every access pattern is a single-item operation.
+  LFCUserLinksAccessPolicy:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Least-privilege access to the Lightning Fitness Challenge user links table
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - dynamodb:GetItem
+              - dynamodb:PutItem
+              - dynamodb:UpdateItem
+              - dynamodb:DeleteItem
+              - dynamodb:ConditionCheckItem
+            Resource: !GetAtt LFCUserLinksTable.Arn
 
 Outputs:
   UserPoolId:
@@ -137,6 +166,12 @@ Outputs:
   UserLinksTableName:
     Description: 'The DynamoDB table for user links'
     Value: !Ref LFCUserLinksTable
+  UserLinksTableArn:
+    Description: 'The ARN of the DynamoDB table for user links'
+    Value: !GetAtt LFCUserLinksTable.Arn
+  UserLinksAccessPolicyArn:
+    Description: 'Managed policy to attach to Lambda roles that access the user links table'
+    Value: !Ref LFCUserLinksAccessPolicy
   UserPoolDNS:
     Description: 'The Route53 record for the Cognito custom domain'
     Value: !Ref LFCUserPoolDNS
