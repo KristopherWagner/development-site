@@ -1,4 +1,4 @@
-import { imageFolder } from '../../../constants';
+import { imageFolder } from '../../../../constants';
 
 import HorizontalRule from '../HorizontalRule';
 

@@ -1,10 +1,10 @@
 import '@fontsource/montserrat';
 import '@fontsource/roboto';
 
-import { hostedUrl, imageFolder } from '../../constants';
-import { Route } from '../../routes/wedding';
+import { hostedUrl, imageFolder } from '../../../constants';
+import { Route } from '../../../routes/wedding';
 
-import Seo from '../SEO';
+import Seo from '../../SEO';
 
 import About from './About';
 import Covid from './Covid';
