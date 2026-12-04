@@ -1,0 +1,29 @@
+name: Backend unit tests
+
+on:
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.2"
+          cache: true
+
+      - name: Install dependencies
+        run: |
+          cd backend
+          go mod download
+
+      - name: Run tests
+        run: |
+          cd backend
+          go test -v ./...
