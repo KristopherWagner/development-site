@@ -1,15 +1,20 @@
-AWSTemplateFormatVersion: '2010-09-09'
-Description: Cognito User Pool and App Client for Lightning Fitness Challenge
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: Cognito and API resources for Lightning Fitness Challenge
 
 Parameters:
   DomainName:
     Type: String
-    Description: 'The custom domain name for the Cognito User Pool'
-    Default: 'auth.kwagner.dev'
+    Description: "The custom domain name for the Cognito User Pool"
+    Default: "auth.kwagner.dev"
+  ApiDomainName:
+    Type: String
+    Description: "The custom domain name for the Lightning Fitness Challenge API"
+    Default: "api.kwagner.dev"
   HostedZoneId:
     Type: String
-    Description: 'The Route53 Hosted Zone ID for kwagner.dev'
-    Default: 'Z07106641ZG95ND1U1SB3'
+    Description: "The Route53 Hosted Zone ID for kwagner.dev"
+    Default: "Z07106641ZG95ND1U1SB3"
 
 Resources:
   LFCUserPool:
@@ -18,15 +23,15 @@ Resources:
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true
         InviteMessageTemplate:
-          EmailSubject: 'Welcome to Lightning Fitness Challenge'
+          EmailSubject: "Welcome to Lightning Fitness Challenge"
           EmailMessage: "Congratulations, you've been selection to join the beta! Your username is {username} and temporary password is {####}"
       AutoVerifiedAttributes:
         - email
       EmailConfiguration:
         EmailSendingAccount: DEVELOPER
-        From: 'Kristopher Wagner <hello@kwagner.dev>'
+        From: "Kristopher Wagner <hello@kwagner.dev>"
         SourceArn: arn:aws:ses:us-east-1:575108915575:identity/hello@kwagner.dev
-      MfaConfiguration: 'OFF'
+      MfaConfiguration: "OFF"
       Policies:
         PasswordPolicy:
           MinimumLength: 16
@@ -106,13 +111,139 @@ Resources:
         HostedZoneId: Z2FDTNDATAQYW2
         EvaluateTargetHealth: false
 
-  # Single-table design:
-  #   Link item:    PK = USER#<cognitoSub>     SK = PROVIDER#STRAVA   (tokens, scope, stravaUserId, version)
-  #   Reverse item: PK = STRAVA#<athleteId>    SK = LINK              (cognitoSub)
-  # TableName is intentionally omitted so CloudFormation generates it. That lets
-  # the table be replaced later (a key schema change forces replacement) without
-  # a name collision. Lambdas get the name from the UserLinksTableName output,
-  # for example TABLE_NAME: !Ref LFCUserLinksTable.
+  LFCAPICertificate:
+    Type: AWS::CertificateManager::Certificate
+    Properties:
+      DomainName: !Ref ApiDomainName
+      DomainValidationOptions:
+        - DomainName: !Ref ApiDomainName
+          HostedZoneId: !Ref HostedZoneId
+      ValidationMethod: DNS
+
+  LFCHttpApi:
+    Type: AWS::Serverless::HttpApi
+    Properties:
+      StageName: prod
+      Auth:
+        Authorizers:
+          LFCJwtAuthorizer:
+            IdentitySource: "$request.header.Authorization"
+            JwtConfiguration:
+              issuer: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${LFCUserPool}"
+              audience:
+                - !Ref LFCUserPoolClient
+        DefaultAuthorizer: LFCJwtAuthorizer
+      CorsConfiguration:
+        AllowHeaders:
+          - authorization
+          - content-type
+        AllowMethods:
+          - GET
+          - OPTIONS
+        AllowOrigins:
+          - https://kwagner.dev
+        MaxAge: 300
+
+  LFCApiDomain:
+    Type: AWS::ApiGatewayV2::DomainName
+    Properties:
+      DomainName: !Ref ApiDomainName
+      DomainNameConfigurations:
+        - CertificateArn: !Ref LFCAPICertificate
+          EndpointType: REGIONAL
+          IpAddressType: dualstack
+          SecurityPolicy: TLS_1_2
+
+  LFCApiMapping:
+    Type: AWS::ApiGatewayV2::ApiMapping
+    DependsOn:
+      - LFCHttpApiApiStage
+      - LFCApiDomain
+    Properties:
+      ApiId: !Ref LFCHttpApi
+      DomainName: !Ref ApiDomainName
+      Stage: prod
+
+  LFCApiDNS:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref ApiDomainName
+      Type: A
+      AliasTarget:
+        DNSName: !GetAtt LFCApiDomain.RegionalDomainName
+        EvaluateTargetHealth: false
+        HostedZoneId: !GetAtt LFCApiDomain.RegionalHostedZoneId
+
+  LFCApiDNSIPv6:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref ApiDomainName
+      Type: AAAA
+      AliasTarget:
+        DNSName: !GetAtt LFCApiDomain.RegionalDomainName
+        EvaluateTargetHealth: false
+        HostedZoneId: !GetAtt LFCApiDomain.RegionalHostedZoneId
+
+  LFCGetMyStravaLinkLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-get-my-strava-link"
+      RetentionInDays: 30
+
+  LFCGetMyStravaLinkRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: GetStravaLinkAndWriteLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                Resource: !GetAtt LFCUserLinksTable.Arn
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "${LFCGetMyStravaLinkLogGroup.Arn}:*"
+
+  LFCGetMyStravaLinkFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-get-my-strava-link"
+      CodeUri: ../backend/get_my_strava_link/
+      Handler: bootstrap
+      Runtime: provided.al2023
+      Architectures:
+        - arm64
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt LFCGetMyStravaLinkRole.Arn
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref LFCUserLinksTable
+      Events:
+        GetMyStravaLink:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref LFCHttpApi
+            Path: /v1/me/strava-link
+            Method: GET
+            Auth:
+              Authorizer: LFCJwtAuthorizer
+
   LFCUserLinksTable:
     Type: AWS::DynamoDB::Table
     DeletionPolicy: Retain
@@ -134,44 +265,32 @@ Resources:
         PointInTimeRecoveryEnabled: true
       SSESpecification:
         SSEEnabled: true
-
-  # Attach this to any Lambda execution role that reads or writes user links.
-  # No Query or Scan: every access pattern is a single-item operation.
-  LFCUserLinksAccessPolicy:
-    Type: AWS::IAM::ManagedPolicy
-    Properties:
-      Description: Least-privilege access to the Lightning Fitness Challenge user links table
-      PolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Action:
-              - dynamodb:GetItem
-              - dynamodb:PutItem
-              - dynamodb:UpdateItem
-              - dynamodb:DeleteItem
-              - dynamodb:ConditionCheckItem
-            Resource: !GetAtt LFCUserLinksTable.Arn
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
 
 Outputs:
   UserPoolId:
-    Description: 'The ID of the Cognito User Pool'
+    Description: "The ID of the Cognito User Pool"
     Value: !Ref LFCUserPool
   UserPoolClientId:
-    Description: 'The ID of the Cognito App Client'
+    Description: "The ID of the Cognito App Client"
     Value: !GetAtt LFCUserPoolClient.ClientId
   DomainName:
-    Description: 'The Custom Domain assigned to the User Pool'
+    Description: "The Custom Domain assigned to the User Pool"
     Value: !Ref LFCUserPoolDomain
   UserLinksTableName:
-    Description: 'The DynamoDB table for user links'
+    Description: "The DynamoDB table for user links"
     Value: !Ref LFCUserLinksTable
   UserLinksTableArn:
-    Description: 'The ARN of the DynamoDB table for user links'
+    Description: "The ARN of the DynamoDB table for user links"
     Value: !GetAtt LFCUserLinksTable.Arn
-  UserLinksAccessPolicyArn:
-    Description: 'Managed policy to attach to Lambda roles that access the user links table'
-    Value: !Ref LFCUserLinksAccessPolicy
+  ApiUrl:
+    Description: "The Lightning Fitness Challenge API base URL"
+    Value: !Sub "https://${ApiDomainName}"
+  HttpApiId:
+    Description: "The API Gateway HTTP API ID"
+    Value: !Ref LFCHttpApi
   UserPoolDNS:
-    Description: 'The Route53 record for the Cognito custom domain'
+    Description: "The Route53 record for the Cognito custom domain"
     Value: !Ref LFCUserPoolDNS
