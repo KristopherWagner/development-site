@@ -56,18 +56,18 @@ function getLinkStatus(accessToken?: string): Promise<LinkStatus> {
 export default function LightningFitnessChallengeWrapper() {
   const auth = useAuth();
   const accessToken = auth.user?.access_token;
-  const response = use(getLinkStatus(accessToken));
+  const statusPromise = getLinkStatus(accessToken);
 
   return (
     <CatchBoundary
-      getResetKey={() => 'reset'}
+      getResetKey={() => accessToken ?? 'unauthenticated'}
       onCatch={(error) => console.error(JSON.stringify(error, null, 2))}
     >
       <Suspense
         fallback={<p role="status">Checking your Strava connection...</p>}
       >
         <LightningFitnessChallenge
-          linked={response.linked}
+          statusPromise={statusPromise}
           userName={auth.user?.profile?.name}
         />
       </Suspense>
@@ -76,13 +76,14 @@ export default function LightningFitnessChallengeWrapper() {
 }
 
 function LightningFitnessChallenge({
-  linked,
+  statusPromise,
   userName,
 }: {
   navigateToDashboard?: (path: string) => void;
-  linked: boolean;
+  statusPromise: Promise<LinkStatus>;
   userName?: string;
 }) {
+  const { linked } = use(statusPromise);
   return (
     <>
       <Seo
