@@ -37,8 +37,5 @@
     "@types/react-dom": "^19.2.2",
     "jsdom": "^26.1.0",
     "typescript": "^7.0.2"
-  },
-  "optionalDependencies": {
-    "@rspack/binding-linux-x64-gnu": "^1.6.4"
   }
 }
