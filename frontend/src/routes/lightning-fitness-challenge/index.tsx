@@ -1,8 +1,13 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { withAuthenticationRequired } from 'react-oidc-context';
 
-import { LightningFitnessChallenge } from '../../components/pages/lightning-fitness-challenge';
+import LightningFitnessChallenge from '../../components/pages/lightning-fitness-challenge';
 import { LoginRedirect } from '../../components/pages/lightning-fitness-challenge/LoginRedirect';
+
+const AuthenticatedLightningFitnessChallenge = withAuthenticationRequired(
+  () => <LightningFitnessChallenge />,
+  { OnRedirecting: LoginRedirect },
+);
 
 export const Route = createFileRoute('/lightning-fitness-challenge/')({
   loader: () => {
@@ -10,7 +15,5 @@ export const Route = createFileRoute('/lightning-fitness-challenge/')({
       throw Route.redirect({ to: '..' });
     }
   },
-  component: withAuthenticationRequired(LightningFitnessChallenge, {
-    OnRedirecting: LoginRedirect,
-  }),
+  component: AuthenticatedLightningFitnessChallenge,
 });
