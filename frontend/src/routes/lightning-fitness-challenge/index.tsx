@@ -11,7 +11,7 @@ const AuthenticatedLightningFitnessChallenge = withAuthenticationRequired(
 
 export const Route = createFileRoute('/lightning-fitness-challenge/')({
   loader: () => {
-    if (import.meta.env.PUBLIC_ENABLE_LFC === 'false') {
+    if (!import.meta.env.DEV && import.meta.env.PUBLIC_ENABLE_LFC === 'false') {
       throw Route.redirect({ to: '..' });
     }
   },
