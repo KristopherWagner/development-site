@@ -28,7 +28,7 @@ async function getLinkStatus({
   }
 
   const response = await fetch(
-    `${import.meta.env.PUBLIC_LFC_API_BASE_URL}/v1/me/strava-link`,
+    `${import.meta.env.DEV ? '' : import.meta.env.PUBLIC_LFC_API_BASE_URL}/v1/me/strava-link`,
     {
       headers: { Authorization: `Bearer ${accessToken}` },
     },

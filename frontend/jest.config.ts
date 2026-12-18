@@ -11,6 +11,7 @@ const config: Config = {
     '__root.tsx',
     '<rootDir>/src/index.tsx',
     '<rootDir>/src/routes/',
+    'frontend\src\dev-api.ts',
   ],
   coverageProvider: 'v8',
   moduleFileExtensions: ['js', 'ts', 'tsx'],
