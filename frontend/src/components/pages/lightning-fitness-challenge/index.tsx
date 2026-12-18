@@ -12,17 +12,13 @@ import { CatchBoundary } from '@tanstack/react-router';
 
 let cache = new Map();
 
-type LinkStatus =
-  | { kind: 'loading' }
-  | { kind: 'linked' }
-  | { kind: 'unlinked' }
-  | { kind: 'error'; message: string };
+type Response = { linked: boolean };
 
 async function getLinkStatus({
   accessToken,
 }: {
   accessToken?: string;
-}): Promise<LinkStatus> {
+}): Promise<Response> {
   if (cache.has(accessToken)) {
     return cache.get(accessToken);
   }
@@ -35,10 +31,9 @@ async function getLinkStatus({
   );
 
   if (!response.ok || response.status !== 200) {
-    cache.set(accessToken, {
-      kind: 'error',
-      message: `HTTP ${response.status}`,
-    });
+    cache.set(accessToken, response);
+
+    console.error(response.json());
 
     throw new Error(
       `Unable to check your Strava connection (HTTP ${response.status}). Please try again.`,
@@ -52,7 +47,7 @@ async function getLinkStatus({
 export default function LightningFitnessChallengeWrapper() {
   const auth = useAuth();
   const accessToken = auth.user?.access_token;
-  const status = use(getLinkStatus({ accessToken }));
+  const response = use(getLinkStatus({ accessToken }));
 
   return (
     <CatchBoundary
@@ -63,7 +58,7 @@ export default function LightningFitnessChallengeWrapper() {
         fallback={<p role="status">Checking your Strava connection...</p>}
       >
         <LightningFitnessChallenge
-          status={status}
+          linked={response.linked}
           userName={auth.user?.profile?.name}
         />
       </Suspense>
@@ -72,11 +67,11 @@ export default function LightningFitnessChallengeWrapper() {
 }
 
 function LightningFitnessChallenge({
-  status,
+  linked,
   userName,
 }: {
   navigateToDashboard?: (path: string) => void;
-  status: LinkStatus;
+  linked: boolean;
   userName?: string;
 }) {
   return (
@@ -93,21 +88,13 @@ function LightningFitnessChallenge({
       <main>
         <p>Welcome, {userName ?? ''}.</p>
 
-        {status.kind === 'linked' && (
-          <p>Strava is linked. Redirecting to your dashboard...</p>
-        )}
+        {linked && <p>Strava is linked. Redirecting to your dashboard...</p>}
 
-        {status.kind === 'unlinked' && (
+        {!linked && (
           <>
             <p>Your Strava account is not linked yet.</p>
             <p>Strava authorization is not available yet.</p>
           </>
-        )}
-
-        {status.kind === 'error' && (
-          <div role="alert">
-            <p>{status.message}</p>
-          </div>
         )}
       </main>
 
