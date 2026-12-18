@@ -1,27 +1,29 @@
 import '@testing-library/jest-dom';
+import { type Mock, rs } from '@rstest/core';
 import { render, screen, waitFor } from '@testing-library/react';
+import * as actualReact from 'react' with { rstest: 'importActual' };
 import { useAuth } from 'react-oidc-context';
 
 import LightningFitnessChallenge from '.';
 import { LoginRedirect } from './LoginRedirect';
 
-const fetchMock = jest.fn();
+const fetchMock = rs.fn();
 let mockLinkStatus: { linked: boolean } = { linked: false };
 let tokenId = 0;
 
-jest.mock('react-oidc-context', () => ({
-  useAuth: jest.fn(),
+rs.mock('react-oidc-context', () => ({
+  useAuth: rs.fn(),
   withAuthenticationRequired: (Component: any) => (props: any) => (
     <Component {...props} />
   ),
 }));
 
-jest.mock('react', () => ({
-  ...jest.requireActual('react'),
-  use: jest.fn(() => mockLinkStatus),
+rs.mock('react', () => ({
+  ...actualReact,
+  use: rs.fn(() => mockLinkStatus),
 }));
 
-jest.mock('../../../routes/lightning-fitness-challenge', () => ({
+rs.mock('../../../routes/lightning-fitness-challenge', () => ({
   Route: { to: '/lightning-fitness-challenge/' },
 }));
 
@@ -35,12 +37,12 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 describe('lightning-fitness-challenge route unit tests', () => {
   beforeEach(() => {
-    jest.clearAllMocks();
+    rs.clearAllMocks();
     fetchMock.mockReset();
     window.fetch = fetchMock as typeof fetch;
     mockLinkStatus = { linked: false };
     tokenId += 1;
-    (useAuth as jest.Mock).mockReturnValue({
+    (useAuth as Mock).mockReturnValue({
       isAuthenticated: true,
       user: {
         access_token: `cognito-access-token-${tokenId}`,
