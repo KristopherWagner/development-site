@@ -11,7 +11,7 @@ const config: Config = {
     '__root.tsx',
     '<rootDir>/src/index.tsx',
     '<rootDir>/src/routes/',
-    'frontend\src\dev-api.ts',
+    '<rootDir>/src/dev-api.ts',
   ],
   coverageProvider: 'v8',
   moduleFileExtensions: ['js', 'ts', 'tsx'],
@@ -32,9 +32,19 @@ const config: Config = {
             react: {
               runtime: 'automatic',
             },
+            optimizer: {
+              globals: {
+                vars: {
+                  'import.meta.env.DEV': 'true',
+                  'import.meta.env.PUBLIC_LFC_API_BASE_URL': '""',
+                },
+              },
+            },
           },
         },
-        isModule: 'unknown',
+        module: {
+          type: 'commonjs',
+        },
       },
     ],
   },
