@@ -10,19 +10,11 @@ import Header from '../../Header';
 import Seo from '../../SEO';
 import { CatchBoundary } from '@tanstack/react-router';
 
-let cache = new Map();
+type LinkStatus = { linked: boolean };
 
-type Response = { linked: boolean };
+const linkStatusCache = new Map<string, Promise<LinkStatus>>();
 
-async function getLinkStatus({
-  accessToken,
-}: {
-  accessToken?: string;
-}): Promise<Response> {
-  if (cache.has(accessToken)) {
-    return cache.get(accessToken);
-  }
-
+async function fetchLinkStatus(accessToken: string): Promise<LinkStatus> {
   const response = await fetch(
     `${import.meta.env.DEV ? '' : import.meta.env.PUBLIC_LFC_API_BASE_URL}/v1/me/strava-link`,
     {
@@ -31,23 +23,40 @@ async function getLinkStatus({
   );
 
   if (!response.ok || response.status !== 200) {
-    cache.set(accessToken, response);
-
-    console.error(response.json());
+    const errorBody = await response.text().catch(() => '');
+    console.error(
+      'Failed to check Strava link status',
+      response.status,
+      errorBody,
+    );
 
     throw new Error(
       `Unable to check your Strava connection (HTTP ${response.status}). Please try again.`,
     );
   }
 
-  cache.set(accessToken, response.json());
-  return cache.get(accessToken);
+  return response.json();
+}
+
+function getLinkStatus(accessToken?: string): Promise<LinkStatus> {
+  if (!accessToken) {
+    return Promise.reject(new Error('Authentication is required.'));
+  }
+
+  const cached = linkStatusCache.get(accessToken);
+  if (cached) {
+    return cached;
+  }
+
+  const request = fetchLinkStatus(accessToken);
+  linkStatusCache.set(accessToken, request);
+  return request;
 }
 
 export default function LightningFitnessChallengeWrapper() {
   const auth = useAuth();
   const accessToken = auth.user?.access_token;
-  const response = use(getLinkStatus({ accessToken }));
+  const response = use(getLinkStatus(accessToken));
 
   return (
     <CatchBoundary
