@@ -15,23 +15,36 @@ Parameters:
     Type: String
     Description: "The Route53 Hosted Zone ID for kwagner.dev"
     Default: "Z07106641ZG95ND1U1SB3"
+  SenderEmail:
+    Type: String
+    Description: "Verified SES sender email address for Cognito invites"
+    Default: "hello@kwagner.dev"
+  CognitoCertificateArn:
+    Type: String
+    Description: "ACM certificate ARN in us-east-1 for the Cognito custom domain"
+    Default: "arn:aws:acm:us-east-1:575108915575:certificate/9c3ce001-1ff7-44e5-9884-dba1a3611ab8"
 
 Resources:
   LFCUserPool:
     Type: AWS::Cognito::UserPool
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
     Properties:
+      DeletionProtection: ACTIVE
       AdminCreateUserConfig:
         AllowAdminCreateUserOnly: true
         InviteMessageTemplate:
           EmailSubject: "Welcome to Lightning Fitness Challenge"
-          EmailMessage: "Congratulations, you've been selection to join the beta! Your username is {username} and temporary password is {####}"
+          EmailMessage: "Congratulations, you've been selected to join the beta! Your username is {username} and temporary password is {####}"
       AutoVerifiedAttributes:
         - email
       EmailConfiguration:
         EmailSendingAccount: DEVELOPER
-        From: "Kristopher Wagner <hello@kwagner.dev>"
-        SourceArn: arn:aws:ses:us-east-1:575108915575:identity/hello@kwagner.dev
-      MfaConfiguration: "OFF"
+        From: !Sub "Kristopher Wagner <${SenderEmail}>"
+        SourceArn: !Sub "arn:${AWS::Partition}:ses:${AWS::Region}:${AWS::AccountId}:identity/${SenderEmail}"
+      MfaConfiguration: "OPTIONAL"
+      EnabledMfas:
+        - SOFTWARE_TOKEN_MFA
       Policies:
         PasswordPolicy:
           MinimumLength: 16
@@ -74,7 +87,7 @@ Resources:
     Type: AWS::Cognito::UserPoolDomain
     Properties:
       CustomDomainConfig:
-        CertificateArn: arn:aws:acm:us-east-1:575108915575:certificate/9c3ce001-1ff7-44e5-9884-dba1a3611ab8
+        CertificateArn: !Ref CognitoCertificateArn
         SecurityPolicy: TLS_V1_2_2021
       Domain: !Ref DomainName
       ManagedLoginVersion: 2
@@ -89,25 +102,23 @@ Resources:
 
   LFCUserPoolDNS:
     Type: AWS::Route53::RecordSet
-    DependsOn: LFCUserPoolDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !Ref DomainName
       Type: A
       AliasTarget:
-        DNSName: d16jrkmv7y4nkd.cloudfront.net
+        DNSName: !GetAtt LFCUserPoolDomain.CloudFrontDistribution
         EvaluateTargetHealth: false
         HostedZoneId: Z2FDTNDATAQYW2
 
   LFCUserPoolDNSIPv6:
     Type: AWS::Route53::RecordSet
-    DependsOn: LFCUserPoolDomain
     Properties:
       HostedZoneId: !Ref HostedZoneId
       Name: !Ref DomainName
       Type: AAAA
       AliasTarget:
-        DNSName: d16jrkmv7y4nkd.cloudfront.net
+        DNSName: !GetAtt LFCUserPoolDomain.CloudFrontDistribution
         HostedZoneId: Z2FDTNDATAQYW2
         EvaluateTargetHealth: false
 
@@ -120,10 +131,22 @@ Resources:
           HostedZoneId: !Ref HostedZoneId
       ValidationMethod: DNS
 
+  LFCHttpApiAccessLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/apigateway/${AWS::StackName}-http-api"
+      RetentionInDays: 14
+
   LFCHttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
       StageName: prod
+      AccessLogSettings:
+        DestinationArn: !Sub "arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:${LFCHttpApiAccessLogGroup}"
+        Format: '{"requestId":"$context.requestId","ip":"$context.identity.sourceIp","requestTime":"$context.requestTime","httpMethod":"$context.httpMethod","routeKey":"$context.routeKey","status":"$context.status","error":"$context.authorizer.error","responseLength":"$context.responseLength"}'
+      DefaultRouteSettings:
+        ThrottlingRateLimit: 10
+        ThrottlingBurstLimit: 20
       Auth:
         Authorizers:
           LFCJwtAuthorizer:
@@ -139,6 +162,7 @@ Resources:
           - content-type
         AllowMethods:
           - GET
+          - POST
           - OPTIONS
         AllowOrigins:
           - https://kwagner.dev
@@ -156,13 +180,10 @@ Resources:
 
   LFCApiMapping:
     Type: AWS::ApiGatewayV2::ApiMapping
-    DependsOn:
-      - LFCHttpApiApiStage
-      - LFCApiDomain
     Properties:
       ApiId: !Ref LFCHttpApi
-      DomainName: !Ref ApiDomainName
-      Stage: prod
+      DomainName: !Ref LFCApiDomain
+      Stage: !Ref LFCHttpApi.Stage
 
   LFCApiDNS:
     Type: AWS::Route53::RecordSet
@@ -215,7 +236,7 @@ Resources:
                 Action:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
-                Resource: !Sub "${LFCGetMyStravaLinkLogGroup.Arn}:*"
+                Resource: !GetAtt LFCGetMyStravaLinkLogGroup.Arn
 
   LFCGetMyStravaLinkFunction:
     Type: AWS::Serverless::Function
@@ -241,8 +262,6 @@ Resources:
             ApiId: !Ref LFCHttpApi
             Path: /v1/me/strava-link
             Method: GET
-            Auth:
-              Authorizer: LFCJwtAuthorizer
 
   LFCUserLinksTable:
     Type: AWS::DynamoDB::Table
