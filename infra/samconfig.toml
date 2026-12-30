@@ -10,3 +10,4 @@ image_repositories = []
 
 [default.global.parameters]
 region = "us-east-1"
+parameter_overrides = "StravaClientId=45959"

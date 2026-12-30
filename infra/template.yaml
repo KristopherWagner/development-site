@@ -23,6 +23,17 @@ Parameters:
     Type: String
     Description: "ACM certificate ARN in us-east-1 for the Cognito custom domain"
     Default: "arn:aws:acm:us-east-1:575108915575:certificate/9c3ce001-1ff7-44e5-9884-dba1a3611ab8"
+  FrontendBaseUrl:
+    Type: String
+    Description: "Base URL for frontend OAuth redirect destinations"
+    Default: "https://kwagner.dev"
+  StravaClientId:
+    Type: String
+    Description: "Strava OAuth application client ID"
+  StravaClientSecretParameterName:
+    Type: String
+    Description: "SSM Parameter Store SecureString name holding the Strava client secret"
+    Default: "/lightning-fitness-challenge/strava/client-secret"
 
 Resources:
   LFCUserPool:
@@ -262,6 +273,134 @@ Resources:
             ApiId: !Ref LFCHttpApi
             Path: /v1/me/strava-link
             Method: GET
+
+  LFCStartStravaOAuthLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-start-strava-oauth"
+      RetentionInDays: 30
+
+  LFCStartStravaOAuthRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: StartStravaOAuthAndWriteLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:GetItem
+                  - dynamodb:PutItem
+                Resource: !GetAtt LFCUserLinksTable.Arn
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt LFCStartStravaOAuthLogGroup.Arn
+
+  LFCStartStravaOAuthFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-start-strava-oauth"
+      CodeUri: ../backend/start_strava_oauth/
+      Handler: bootstrap
+      Runtime: provided.al2023
+      Architectures:
+        - arm64
+      MemorySize: 128
+      Timeout: 5
+      Role: !GetAtt LFCStartStravaOAuthRole.Arn
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref LFCUserLinksTable
+          STRAVA_CLIENT_ID: !Ref StravaClientId
+          STRAVA_REDIRECT_URI: !Sub "https://${ApiDomainName}/v1/strava/oauth/callback"
+          STRAVA_SCOPE: "activity:read"
+      Events:
+        StartStravaOAuth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref LFCHttpApi
+            Path: /v1/me/strava/oauth/start
+            Method: POST
+
+  LFCCompleteStravaOAuthLogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AWS::StackName}-complete-strava-oauth"
+      RetentionInDays: 30
+
+  LFCCompleteStravaOAuthRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CompleteStravaOAuthAndWriteLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - dynamodb:DeleteItem
+                  - dynamodb:PutItem
+                Resource: !GetAtt LFCUserLinksTable.Arn
+              - Effect: Allow
+                Action:
+                  - ssm:GetParameter
+                Resource: !Sub "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter${StravaClientSecretParameterName}"
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !GetAtt LFCCompleteStravaOAuthLogGroup.Arn
+
+  LFCCompleteStravaOAuthFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: go1.x
+    Properties:
+      FunctionName: !Sub "${AWS::StackName}-complete-strava-oauth"
+      CodeUri: ../backend/complete_strava_oauth/
+      Handler: bootstrap
+      Runtime: provided.al2023
+      Architectures:
+        - arm64
+      MemorySize: 128
+      Timeout: 10
+      Role: !GetAtt LFCCompleteStravaOAuthRole.Arn
+      Environment:
+        Variables:
+          TABLE_NAME: !Ref LFCUserLinksTable
+          STRAVA_CLIENT_ID: !Ref StravaClientId
+          STRAVA_CLIENT_SECRET_PARAM: !Ref StravaClientSecretParameterName
+          STRAVA_SCOPE: "activity:read"
+          DASHBOARD_URL: !Sub "${FrontendBaseUrl}/lightning-fitness-challenge/dashboard"
+          CHALLENGE_URL: !Sub "${FrontendBaseUrl}/lightning-fitness-challenge"
+      Events:
+        CompleteStravaOAuth:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref LFCHttpApi
+            Path: /v1/strava/oauth/callback
+            Method: GET
+            Auth:
+              Authorizer: NONE
 
   LFCUserLinksTable:
     Type: AWS::DynamoDB::Table
