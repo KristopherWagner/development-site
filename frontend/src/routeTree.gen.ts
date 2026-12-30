@@ -15,6 +15,7 @@ import { Route as WeddingRouteImport } from './routes/wedding'
 import { Route as CookbookIndexRouteImport } from './routes/cookbook/index'
 import { Route as CookbookRecipeNameRouteImport } from './routes/cookbook/$recipeName'
 import { Route as LightningFitnessChallengeIndexRouteImport } from './routes/lightning-fitness-challenge/index'
+import { Route as LightningFitnessChallengeDashboardRouteImport } from './routes/lightning-fitness-challenge/dashboard'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -47,12 +48,19 @@ const LightningFitnessChallengeIndexRoute =
     path: '/lightning-fitness-challenge/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const LightningFitnessChallengeDashboardRoute =
+  LightningFitnessChallengeDashboardRouteImport.update({
+    id: '/lightning-fitness-challenge/dashboard',
+    path: '/lightning-fitness-challenge/dashboard',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/articles': typeof ArticlesRoute
   '/wedding': typeof WeddingRoute
   '/cookbook/$recipeName': typeof CookbookRecipeNameRoute
+  '/lightning-fitness-challenge/dashboard': typeof LightningFitnessChallengeDashboardRoute
   '/cookbook/': typeof CookbookIndexRoute
   '/lightning-fitness-challenge/': typeof LightningFitnessChallengeIndexRoute
 }
@@ -61,6 +69,7 @@ export interface FileRoutesByTo {
   '/articles': typeof ArticlesRoute
   '/wedding': typeof WeddingRoute
   '/cookbook/$recipeName': typeof CookbookRecipeNameRoute
+  '/lightning-fitness-challenge/dashboard': typeof LightningFitnessChallengeDashboardRoute
   '/cookbook': typeof CookbookIndexRoute
   '/lightning-fitness-challenge': typeof LightningFitnessChallengeIndexRoute
 }
@@ -70,6 +79,7 @@ export interface FileRoutesById {
   '/articles': typeof ArticlesRoute
   '/wedding': typeof WeddingRoute
   '/cookbook/$recipeName': typeof CookbookRecipeNameRoute
+  '/lightning-fitness-challenge/dashboard': typeof LightningFitnessChallengeDashboardRoute
   '/cookbook/': typeof CookbookIndexRoute
   '/lightning-fitness-challenge/': typeof LightningFitnessChallengeIndexRoute
 }
@@ -80,6 +90,7 @@ export interface FileRouteTypes {
     | '/articles'
     | '/wedding'
     | '/cookbook/$recipeName'
+    | '/lightning-fitness-challenge/dashboard'
     | '/cookbook/'
     | '/lightning-fitness-challenge/'
   fileRoutesByTo: FileRoutesByTo
@@ -88,6 +99,7 @@ export interface FileRouteTypes {
     | '/articles'
     | '/wedding'
     | '/cookbook/$recipeName'
+    | '/lightning-fitness-challenge/dashboard'
     | '/cookbook'
     | '/lightning-fitness-challenge'
   id:
@@ -96,6 +108,7 @@ export interface FileRouteTypes {
     | '/articles'
     | '/wedding'
     | '/cookbook/$recipeName'
+    | '/lightning-fitness-challenge/dashboard'
     | '/cookbook/'
     | '/lightning-fitness-challenge/'
   fileRoutesById: FileRoutesById
@@ -105,6 +118,7 @@ export interface RootRouteChildren {
   ArticlesRoute: typeof ArticlesRoute
   WeddingRoute: typeof WeddingRoute
   CookbookRecipeNameRoute: typeof CookbookRecipeNameRoute
+  LightningFitnessChallengeDashboardRoute: typeof LightningFitnessChallengeDashboardRoute
   CookbookIndexRoute: typeof CookbookIndexRoute
   LightningFitnessChallengeIndexRoute: typeof LightningFitnessChallengeIndexRoute
 }
@@ -153,6 +167,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LightningFitnessChallengeIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/lightning-fitness-challenge/dashboard': {
+      id: '/lightning-fitness-challenge/dashboard'
+      path: '/lightning-fitness-challenge/dashboard'
+      fullPath: '/lightning-fitness-challenge/dashboard'
+      preLoaderRoute: typeof LightningFitnessChallengeDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -161,6 +182,8 @@ const rootRouteChildren: RootRouteChildren = {
   ArticlesRoute: ArticlesRoute,
   WeddingRoute: WeddingRoute,
   CookbookRecipeNameRoute: CookbookRecipeNameRoute,
+  LightningFitnessChallengeDashboardRoute:
+    LightningFitnessChallengeDashboardRoute,
   CookbookIndexRoute: CookbookIndexRoute,
   LightningFitnessChallengeIndexRoute: LightningFitnessChallengeIndexRoute,
 }

@@ -15,4 +15,12 @@ describe('home page unit tests', () => {
       screen.getByRole('link', { name: 'follow my journey on Printables' }),
     ).toBeInTheDocument();
   });
+
+  it('renders the Lightning Fitness Challenge login link when enabled', () => {
+    render(<IndexPage />);
+    expect(screen.getByText(/Already a member\?/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'Log in to your dashboard' }),
+    ).toHaveAttribute('href', '/lightning-fitness-challenge/');
+  });
 });

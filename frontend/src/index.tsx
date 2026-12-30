@@ -22,6 +22,13 @@ const cognitoAuthConfig = {
   redirect_uri: import.meta.env.PUBLIC_COGNITO_REDIRECT_URI,
   response_type: 'code',
   scope: 'openid profile email',
+  onSigninCallback: () => {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('code');
+    url.searchParams.delete('state');
+    url.searchParams.delete('session_state');
+    window.history.replaceState({}, document.title, url.pathname + url.search);
+  },
 };
 
 const root = ReactDOM.createRoot(

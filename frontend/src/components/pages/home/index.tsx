@@ -11,12 +11,16 @@ import Seo from '../../SEO';
 
 import { Route as Articles } from '../../../routes/articles';
 import { Route as Cookbook } from '../../../routes/cookbook';
+import { Route as LightningFitnessChallenge } from '../../../routes/lightning-fitness-challenge';
 import { Route as Wedding } from '../../../routes/wedding';
 
 import styles from './index.module.css';
 import clsx from 'clsx';
 
 export default function IndexPage() {
+  const isLfcEnabled =
+    import.meta.env.DEV || import.meta.env.PUBLIC_ENABLE_LFC !== 'false';
+
   return (
     <>
       <Seo
@@ -61,6 +65,15 @@ export default function IndexPage() {
               </a>
               .
             </p>
+            {isLfcEnabled && (
+              <p>
+                Already a member?{' '}
+                <Link to={LightningFitnessChallenge.to}>
+                  Log in to your dashboard
+                </Link>
+                .
+              </p>
+            )}
           </Card>
           <Card as="article" className="cols-lg">
             <h2>
