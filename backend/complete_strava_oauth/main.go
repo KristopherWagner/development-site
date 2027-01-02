@@ -178,12 +178,19 @@ func (app *App) loadClientSecret(ctx context.Context) (string, error) {
 		Name:           aws.String(app.ClientSecretParam),
 		WithDecryption: aws.Bool(true),
 	})
+
 	if err != nil {
 		return "", err
 	}
-	if output == nil || output.Parameter == nil || output.Parameter.Value == nil || strings.TrimSpace(*output.Parameter.Value) == "" {
+
+	isClientSecretEmpty := output == nil
+	isClientSecretEmpty = isClientSecretEmpty || output.Parameter.Value == nil
+	isClientSecretEmpty = isClientSecretEmpty || strings.TrimSpace(*output.Parameter.Value) == ""
+
+	if isClientSecretEmpty {
 		return "", errors.New("Strava client secret parameter is empty")
 	}
+
 	return strings.TrimSpace(*output.Parameter.Value), nil
 }
 
