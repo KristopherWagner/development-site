@@ -95,12 +95,8 @@ function getLinkStatus(accessToken?: string): Promise<LinkStatus> {
   return request;
 }
 
-function defaultNavigate(url: string): void {
-  window.location.assign(url);
-}
-
 export default function LightningFitnessChallengeWrapper({
-  navigate = defaultNavigate,
+  navigate = (url) => window.location.assign(url),
 }: {
   navigate?: (url: string) => void;
 }) {
